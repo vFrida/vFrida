@@ -86,7 +86,7 @@ fi
 
 echo "JAVA_HOME=$JAVA_HOME"
 GRADLE_ARGS+=("-Dorg.gradle.java.home=$JAVA_HOME")
-./gradlew installDebug "${GRADLE_ARGS[@]}"
+./gradlew assembleDebug "${GRADLE_ARGS[@]}"
 
 adb_cmd() {
   if [ -n "${ANDROID_SERIAL:-}" ]; then
@@ -95,6 +95,24 @@ adb_cmd() {
     adb "$@"
   fi
 }
+
+apk=""
+for candidate_apk in app/build/outputs/apk/debug/*.apk; do
+  [ -e "$candidate_apk" ] && apk="$candidate_apk" && break
+done
+if [ -z "$apk" ]; then
+  echo "no debug APK under app/build/outputs/apk/debug" >&2
+  exit 1
+fi
+
+if ! adb_cmd install -r -t "$apk"; then
+  dest="/sdcard/Download/$(basename "$apk")"
+  echo "install failed, pushing the APK to $dest" >&2
+  if adb_cmd push "$apk" "$dest"; then
+    echo "install it by hand from Downloads on the phone" >&2
+  fi
+  exit 1
+fi
 
 if [ -z "$LAUNCH_PACKAGE" ]; then
   echo "starting $HOST_PACKAGE"
